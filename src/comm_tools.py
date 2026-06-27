@@ -66,10 +66,19 @@ def estimate_delay(tx, rx):
 def symbol_align(ak, rx_down):
     d = estimate_delay(ak, rx_down)
     if d > 0:
-        return ak[:len(rx_down)-d], rx_down[d:]
+        tx, rx = ak[:len(rx_down)-d], rx_down[d:]
     elif d < 0:
-        return ak[-d:], rx_down[:len(ak)+d]
-    return ak[:len(rx_down)], rx_down
+        tx, rx = ak[-d:], rx_down[:len(ak)+d]
+    else:
+        tx, rx = ak[:len(rx_down)], rx_down
+    n = min(len(tx), len(rx))
+    return tx[:n], rx[:n]
+
+
+def compute_rcma(ak):
+    """RCMA = sqrt(E[|a|⁴] / E[|a|²]) — constante objetivo del algoritmo CMA."""
+    a2 = np.abs(ak)**2
+    return np.sqrt(np.mean(a2**2) / np.mean(a2))
 
 
 def ntaps_bcde(L_m, BR, fs, d=D, lam=LAMBDA0, c=C):
