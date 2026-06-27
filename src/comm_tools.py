@@ -1,0 +1,78 @@
+import numpy as np
+from numpy.fft import fft, ifft, fftfreq
+from scipy.signal import lfilter
+from scipy.special import erfc
+
+D       = 20e-6       # dispersión cromática [s/m²] (20 ps/nm/km convertido)
+LAMBDA0 = 1550e-9     # longitud de onda central [m]
+C       = 3e8         # velocidad de la luz [m/s]
+
+
+def beta2_from_D(d=D, lam=LAMBDA0, c=C):
+    return -(d * lam**2) / (2 * np.pi * c)
+
+
+def round_odd(n):
+    n = int(np.round(n))
+    return n + 1 if n % 2 == 0 else n
+
+
+def qammod(x, M):
+    m = int(np.sqrt(M))
+    return (2*(x % m) - m + 1) + 1j*(2*(x // m) - m + 1)
+
+
+def root_raised_cosine(fc, fs, rolloff, n_taps):
+    rolloff += 1e-4
+    T, Ts = 1/fc, 1/fs
+    n_taps = round_odd(n_taps)
+    n = np.arange(-(n_taps-1)//2, (n_taps-1)//2 + 1)
+    tn = n * Ts * 2 / T
+    num = np.sin(np.pi*(1-rolloff)*tn) + 4*rolloff*tn*np.cos(np.pi*(1+rolloff)*tn)
+    den = np.pi * tn * (1 - (4*rolloff*tn)**2)
+    h = num / den
+    h[(n_taps-1)//2] = 1 + rolloff*(4/np.pi - 1)
+    return h / np.sum(h)
+
+
+def cd_apply(x, beta2, L, fs):
+    """Aplica CD multiplicando en frecuencia: H(f) = exp(j·β₂/2·L·ω²)."""
+    w = 2*np.pi * fftfreq(len(x), d=1/fs)
+    return ifft(fft(x) * np.exp(1j * beta2/2 * L * w**2))
+
+
+def cd_phase_response(f, beta2, L):
+    """Fase analítica de H_CD: φ(f) = (β₂/2)·L·(2πf)²"""
+    return beta2/2 * L * (2*np.pi*f)**2
+
+
+def slicer(rx, M):
+    const = qammod(np.arange(M), M)
+    return const[np.argmin(np.abs(rx[:, None] - const), axis=1)]
+
+
+def ber_theoretical(EbNo_db, M):
+    k = np.log2(M)
+    EbNo = 10**(EbNo_db/10)
+    return (4/k)*(1 - 1/np.sqrt(M))*0.5*erfc(np.sqrt(3*k*EbNo/(M-1))/np.sqrt(2))
+
+
+def estimate_delay(tx, rx):
+    Lc = min(len(tx), len(rx))
+    corr = np.correlate(rx[:Lc], tx[:Lc], mode='full')
+    return np.argmax(np.abs(corr)) - (Lc - 1)
+
+
+def symbol_align(ak, rx_down):
+    d = estimate_delay(ak, rx_down)
+    if d > 0:
+        return ak[:len(rx_down)-d], rx_down[d:]
+    elif d < 0:
+        return ak[-d:], rx_down[:len(ak)+d]
+    return ak[:len(rx_down)], rx_down
+
+
+def ntaps_bcde(L_m, BR, fs, d=D, lam=LAMBDA0, c=C):
+    """N_TAPS del BCDE para compensar CD en el ancho de banda de la señal."""
+    CD_MAX = L_m * d
+    return max(1, round(1.1 * fs * BR * CD_MAX * lam**2 / c))

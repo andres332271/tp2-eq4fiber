@@ -5,6 +5,9 @@ ref/
 .claude/
 CLAUDE.md
 
+# Resultados de simulación
+results/
+
 # Python cache
 __pycache__/
 *.py[cod]
