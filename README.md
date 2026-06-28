@@ -1,7 +1,5 @@
 # TP2 — Ecualización en Comunicaciones Ópticas
 
-**Materia:** Fundamentos de Comunicaciones Digitales de Alta Velocidad
-
 ## Objetivo
 
 Extender el simulador de comunicaciones ópticas del TP1 incorporando modelos de canal
