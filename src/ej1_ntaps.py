@@ -92,6 +92,7 @@ def main():
     ax3.semilogy(N_arr, cfd, label=r'$C_{FD} = 4N(3\log_2 N+5)+1000$')
     if N_cross is not None:
         ax3.axvline(N_cross, color='r', ls='--', label=f'Cruce ≈ {N_cross:.0f} taps')
+        ax3.set_xlim([1, N_cross * 4])
         print(f'Punto de cruce TD/FD: N_TAPS ≈ {N_cross:.0f}')
     ax3.set_xlabel('N_TAPS')
     ax3.set_ylabel('Multiplicaciones')

@@ -55,13 +55,13 @@ def plot_sweep_BR(beta2, BR_vals, L_ref, N, out_dir):
     f = fftshift(fftfreq(8192, d=1/fs_max))
     fig, ax = plt.subplots(figsize=(9, 5))
     cols = {'f_GHz': f/1e9}
-    for BR in BR_vals:
+    lws = np.linspace(3.5, 0.8, len(BR_vals))
+    for BR, lw in zip(BR_vals, lws):
         phi = cd_phase_response(f, beta2, L_ref)
         mask = np.abs(f) <= BR/2
-        phi_masked = np.where(mask, phi, np.nan)
         lbl = f'BR = {BR/1e9:.0f} Gbaud'
-        ax.plot(f/1e9, phi_masked, label=lbl)
-        cols[lbl.replace(' ', '_')] = phi_masked
+        ax.plot(f/1e9, np.where(mask, phi, np.nan), lw=lw, label=lbl)
+        cols[lbl.replace(' ', '_')] = phi  # sin máscara → sin NaN en CSV
     ax.set_xlabel('Frecuencia [GHz]')
     ax.set_ylabel('Fase [rad]')
     ax.set_title(f'Respuesta de fase de la CD — barrido de BR  (L = {L_ref/1e3:.0f} km)')
