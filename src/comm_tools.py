@@ -128,3 +128,17 @@ def find_penalty(ber_arr, ebno_arr, ber_target, ebno_teo):
     if ebno_at_tgt > ebno_arr.max() + 15 or ebno_at_tgt < ebno_arr.min() - 15:
         return np.nan
     return ebno_at_tgt - ebno_teo
+
+
+def fold_eye(y, N, span=2):
+    """Pliega una señal fraccionariamente espaciada (N muestras/símbolo) en
+    segmentos superpuestos de `span` períodos de símbolo, para el diagrama de ojo.
+
+    Retorna un array 2D (n_segmentos, span*N + 1); cada fila es un segmento
+    listo para graficar contra np.linspace(0, span, span*N + 1).
+    """
+    seg_len = span * N + 1
+    n_segments = (len(y) - seg_len) // N + 1
+    if n_segments <= 0:
+        return np.empty((0, seg_len), dtype=y.dtype)
+    return np.array([y[i*N : i*N + seg_len] for i in range(n_segments)])

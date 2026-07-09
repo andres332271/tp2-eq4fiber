@@ -39,4 +39,12 @@ python src/ej3_mimo_sop_sweep.py \
     --tag ej3 --no-show
 
 echo ""
-echo "Listo. Resultados en results/ej3_mimo_sop_sweep_ej3/"
+echo "=== Diagnóstico: tracking de SOP (constelación bloqueada vs. no bloqueada) ==="
+# Caso más exigente del barrido (f_SOP=200 kHz): compara µ_DD=2^-8 (trackea)
+# contra µ_DD=2^-11 (insuficiente), mismo CMA compartido.
+python src/ej3_mimo_sop_diagnostics.py \
+    --f_sop 200e3 --ntaps 63 --mu_good 0.00390625 --mu_bad 0.00048828125 --ebno 14 \
+    --tag ej3 --no-show
+
+echo ""
+echo "Listo. Resultados en results/ej3_mimo_sop_sweep_ej3/ y results/ej3_mimo_sop_diagnostics_ej3/"

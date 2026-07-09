@@ -79,8 +79,10 @@ def gen_rx_signal(L, BR, Nch, N, M, EbNo, rolloff, rrc_span, agc_target,
 
 
 # ── Fase CMA ───────────────────────────────────────────────────────────────────
-def run_cma(i_eq, N, ntaps, step_cma, cma_frac, leak, rcma_val):
+def run_cma(i_eq, N, ntaps, step_cma, cma_frac, leak, rcma_val, y_log=None):
     """Ejecuta la fase CMA hasta cma_end.
+    y_log: array opcional de longitud >= cma_end donde se loguea yfilt por muestra
+           (para diagramas de ojo/constelación). No afecta el resultado si es None.
     Retorna: (W_cma, buf_cma, cma_end) — estado al final de CMA.
     """
     Lrx = len(i_eq)
@@ -92,6 +94,8 @@ def run_cma(i_eq, N, ntaps, step_cma, cma_frac, leak, rcma_val):
     for m in range(cma_end):
         buf[1:] = buf[:-1]; buf[0] = i_eq[m]
         yfilt = np.dot(W, buf)
+        if y_log is not None:
+            y_log[m] = yfilt
         if (m + 1) % N == 0:
             ek = -yfilt * (abs(yfilt) - rcma_val)
             W = W * (1 - step_cma*leak) + step_cma * ek * np.conj(buf)
@@ -100,8 +104,10 @@ def run_cma(i_eq, N, ntaps, step_cma, cma_frac, leak, rcma_val):
 
 
 # ── Fase DD ────────────────────────────────────────────────────────────────────
-def run_dd(i_eq, N, ntaps, W0, buf0, start_m, step_dd, leak, M):
+def run_dd(i_eq, N, ntaps, W0, buf0, start_m, step_dd, leak, M, y_log=None):
     """Ejecuta la fase DD desde start_m usando pesos W0.
+    y_log: array opcional de longitud >= len(i_eq) donde se loguea yfilt por
+           muestra (índices absolutos, desde start_m). No afecta el resultado si es None.
     Retorna: ak_hat_dd (decisiones del slicer durante la fase DD).
     """
     Lrx = len(i_eq)
@@ -113,6 +119,8 @@ def run_dd(i_eq, N, ntaps, W0, buf0, start_m, step_dd, leak, M):
     for m in range(start_m, Lrx):
         buf[1:] = buf[:-1]; buf[0] = i_eq[m]
         yfilt = np.dot(W, buf)
+        if y_log is not None:
+            y_log[m] = yfilt
         if (m + 1) % N == 0 and idx < n_sym:
             dec = slicer(np.atleast_1d(yfilt), M)[0]
             ek = dec - yfilt

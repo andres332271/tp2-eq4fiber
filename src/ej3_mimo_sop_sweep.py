@@ -81,8 +81,11 @@ def gen_rx_signal_mimo(L, BR, Nch, N, M, EbNo, rolloff, rrc_span, agc_target,
 
 
 # ── Fase CMA ───────────────────────────────────────────────────────────────────
-def run_cma_mimo(i_eq_h, i_eq_v, N, ntaps, step_cma, cma_frac, leak, rcma_val):
+def run_cma_mimo(i_eq_h, i_eq_v, N, ntaps, step_cma, cma_frac, leak, rcma_val,
+                  y_log_h=None, y_log_v=None):
     """Ejecuta la fase CMA MIMO 2x2 hasta cma_end.
+    y_log_h, y_log_v: arrays opcionales donde se loguea yffe_h/yffe_v por muestra
+                       (para diagramas de ojo/constelación). No afectan el resultado si son None.
     Retorna: (heq_00, heq_01, heq_10, heq_11, buf_h, buf_v, cma_end)
     """
     Lrx = min(len(i_eq_h), len(i_eq_v))
@@ -101,6 +104,10 @@ def run_cma_mimo(i_eq_h, i_eq_v, N, ntaps, step_cma, cma_frac, leak, rcma_val):
         buf_v[1:] = buf_v[:-1]; buf_v[0] = i_eq_v[m]
         yffe_h = np.dot(heq_00, buf_h) + np.dot(heq_01, buf_v)
         yffe_v = np.dot(heq_10, buf_h) + np.dot(heq_11, buf_v)
+        if y_log_h is not None:
+            y_log_h[m] = yffe_h
+        if y_log_v is not None:
+            y_log_v[m] = yffe_v
         if (m + 1) % N == 0:
             ek_h = -yffe_h * (abs(yffe_h) - rcma_val)
             ek_v = -yffe_v * (abs(yffe_v) - rcma_val)
@@ -114,8 +121,10 @@ def run_cma_mimo(i_eq_h, i_eq_v, N, ntaps, step_cma, cma_frac, leak, rcma_val):
 
 # ── Fase DD ────────────────────────────────────────────────────────────────────
 def run_dd_mimo(i_eq_h, i_eq_v, N, ntaps, weights0, buf_h0, buf_v0, start_m,
-                 step_dd, leak, M):
+                 step_dd, leak, M, y_log_h=None, y_log_v=None):
     """Ejecuta la fase DD MIMO desde start_m usando los pesos y buffers del CMA.
+    y_log_h, y_log_v: arrays opcionales (índices absolutos desde start_m) donde
+                       se loguea yffe_h/yffe_v por muestra. No afectan el resultado si son None.
     Retorna: (ak_hat_h, ak_hat_v) — decisiones del slicer en ambas ramas físicas.
     """
     heq_00, heq_01, heq_10, heq_11 = (w.copy() for w in weights0)
@@ -131,6 +140,10 @@ def run_dd_mimo(i_eq_h, i_eq_v, N, ntaps, weights0, buf_h0, buf_v0, start_m,
         buf_v[1:] = buf_v[:-1]; buf_v[0] = i_eq_v[m]
         yffe_h = np.dot(heq_00, buf_h) + np.dot(heq_01, buf_v)
         yffe_v = np.dot(heq_10, buf_h) + np.dot(heq_11, buf_v)
+        if y_log_h is not None:
+            y_log_h[m] = yffe_h
+        if y_log_v is not None:
+            y_log_v[m] = yffe_v
         if (m + 1) % N == 0 and idx < n_sym:
             dec_h = slicer(np.atleast_1d(yffe_h), M)[0]
             dec_v = slicer(np.atleast_1d(yffe_v), M)[0]

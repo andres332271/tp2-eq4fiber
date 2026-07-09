@@ -48,4 +48,11 @@ python src/ej2_fse_sweep.py \
     --tag ej2b --no-show
 
 echo ""
-echo "Listo. Resultados en results/ej2_fse_sweep_ej2a/ y results/ej2_fse_sweep_bw_ej2b/"
+echo "=== Diagnóstico: convergencia CMA→DD (constelación, ojo, métrica de error) ==="
+# Corrida única representativa (no sweep): N_taps=63, µ_DD=2^-8, EbN0=14 dB.
+python src/ej2_fse_diagnostics.py \
+    --ntaps 63 --mu_dd 0.00390625 --ebno 14 \
+    --tag ej2 --no-show
+
+echo ""
+echo "Listo. Resultados en results/ej2_fse_sweep_ej2a/, results/ej2_fse_sweep_bw_ej2b/ y results/ej2_fse_diagnostics_ej2/"
