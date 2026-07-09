@@ -17,11 +17,10 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy.signal import lfilter, firwin
 from scipy.optimize import brentq
-from scipy.interpolate import interp1d
 
 sys.path.insert(0, os.path.dirname(__file__))
 from comm_tools import (qammod, root_raised_cosine, slicer, symbol_align,
-                        ber_theoretical, compute_rcma)
+                        ber_theoretical, compute_rcma, find_penalty)
 
 SCRIPT = 'ej2_fse_sweep'
 
@@ -139,38 +138,6 @@ def compute_ber(ak_tx, ak_hat_dd, k, use_frac=0.25):
     n_err = np.sum(rx_a[start:n] != tx_a[start:n])
     ser = n_err / max(n - start, 1)
     return ser / k
-
-
-# ── Penalidad de SNR ───────────────────────────────────────────────────────────
-def find_penalty(ber_arr, ebno_arr, ber_target, ebno_teo):
-    """Interpola la curva BER(EbN0) para encontrar EbN0 @ ber_target.
-    Retorna penalidad = EbN0_sim - EbN0_teo (dB).
-    """
-    eps = 1e-9
-    ber_arr = np.asarray(ber_arr, dtype=float)
-    ebno_arr = np.asarray(ebno_arr, dtype=float)
-
-    valid = (ber_arr > eps) & (ber_arr < 0.4) & np.isfinite(ber_arr)
-    if valid.sum() < 2:
-        return np.nan
-
-    log_ber = np.log10(ber_arr[valid])
-    ebno_v = ebno_arr[valid]
-    log_tgt = np.log10(ber_target)
-
-    # Ordenar por log_ber descendente (BER decrece con EbN0)
-    order = np.argsort(ebno_v)
-    ebno_s = ebno_v[order]
-    log_s = log_ber[order]
-
-    # Interpolar (o extrapolar con ajuste lineal)
-    f = interp1d(log_s, ebno_s, kind='linear', fill_value='extrapolate')
-    ebno_at_tgt = float(f(log_tgt))
-
-    # Limitar extrapolación razonable
-    if ebno_at_tgt > ebno_arr.max() + 15 or ebno_at_tgt < ebno_arr.min() - 15:
-        return np.nan
-    return ebno_at_tgt - ebno_teo
 
 
 # ── Main ───────────────────────────────────────────────────────────────────────

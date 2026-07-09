@@ -2,6 +2,7 @@ import numpy as np
 from numpy.fft import fft, ifft, fftfreq
 from scipy.signal import lfilter
 from scipy.special import erfc
+from scipy.interpolate import interp1d
 
 D       = 20e-6       # dispersión cromática [s/m²] (20 ps/nm/km convertido)
 LAMBDA0 = 1550e-9     # longitud de onda central [m]
@@ -85,3 +86,45 @@ def ntaps_bcde(L_m, BR, fs, d=D, lam=LAMBDA0, c=C):
     """N_TAPS del BCDE para compensar CD en el ancho de banda de la señal."""
     CD_MAX = L_m * d
     return max(1, round(1.1 * fs * BR * CD_MAX * lam**2 / c))
+
+
+def sop_rotate(xh, xv, f_sop, fs):
+    """Rotación de SOP dependiente del tiempo (birrefringencia dinámica).
+
+    [yH]   [ cos(ws·t)  sin(ws·t)] [xH]
+    [yV] = [-sin(ws·t)  cos(ws·t)] [xV]
+    """
+    theta = 2*np.pi*f_sop * np.arange(len(xh)) / fs
+    c, s = np.cos(theta), np.sin(theta)
+    return c*xh + s*xv, -s*xh + c*xv
+
+
+def find_penalty(ber_arr, ebno_arr, ber_target, ebno_teo):
+    """Interpola la curva BER(EbN0) para encontrar EbN0 @ ber_target.
+    Retorna penalidad = EbN0_sim - EbN0_teo (dB).
+    """
+    eps = 1e-9
+    ber_arr = np.asarray(ber_arr, dtype=float)
+    ebno_arr = np.asarray(ebno_arr, dtype=float)
+
+    valid = (ber_arr > eps) & (ber_arr < 0.4) & np.isfinite(ber_arr)
+    if valid.sum() < 2:
+        return np.nan
+
+    log_ber = np.log10(ber_arr[valid])
+    ebno_v = ebno_arr[valid]
+    log_tgt = np.log10(ber_target)
+
+    # Ordenar por EbN0 creciente (BER decrece con EbN0)
+    order = np.argsort(ebno_v)
+    ebno_s = ebno_v[order]
+    log_s = log_ber[order]
+
+    # Interpolar (o extrapolar con ajuste lineal)
+    f = interp1d(log_s, ebno_s, kind='linear', fill_value='extrapolate')
+    ebno_at_tgt = float(f(log_tgt))
+
+    # Limitar extrapolación razonable
+    if ebno_at_tgt > ebno_arr.max() + 15 or ebno_at_tgt < ebno_arr.min() - 15:
+        return np.nan
+    return ebno_at_tgt - ebno_teo
